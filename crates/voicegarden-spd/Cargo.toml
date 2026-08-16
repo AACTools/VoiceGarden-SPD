@@ -15,16 +15,8 @@ path = "src/main.rs"
 name = "voicegarden-spd-refresh"
 path = "src/bin/refresh.rs"
 
-[[bin]]
-name = "voicegarden-spd"
-path = "src/bin/vgctl.rs"
-
 [dependencies]
-# Pinned to a tagged rust-tts-wrapper release; bump on the next release.
-rust-tts-wrapper = { git = "https://github.com/AACTools/rust-tts-wrapper", tag = "v0.3.17", default-features = false, features = [
-    "sherpaonnx",
-    "cloud",
-] }
+rust-tts-wrapper.workspace = true
 libc = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
