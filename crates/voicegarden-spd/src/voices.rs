@@ -217,22 +217,12 @@ pub struct CachedVoice {
     pub lang: String,
 }
 
-/// Build one voice per installed model, driven by the local engine
-/// (`ModuleConfig::local_engine`, sherpaonnx only — the wrapper's
-/// floravox engine is deliberately unsupported until it has a final
-/// upstream release):
-///
-/// * drivable families (vits/mms/matcha/kokoro) get a `lang` credential
-///   when the engine can use it for phonemization (MMS character-table
-///   voices do not — a lexicon would phonemize characters)
-/// * every model becomes a sherpa-onnx voice
-///
-/// Voice names stay `<id>#<speaker>`, so saved selections keep working.
-pub fn local_voices(
-    models_dirs: &[std::path::PathBuf],
-    num_threads: i32,
-    engine_pref: &str,
-) -> Vec<VgVoice> {
+/// Build one voice per installed model, driven by the sherpa-onnx
+/// engine (the only local engine supported; the wrapper's floravox
+/// engine is deliberately unsupported until it has a final upstream
+/// release). Voice names are `<id>#<speaker>`, so saved selections keep
+/// working.
+pub fn local_voices(models_dirs: &[std::path::PathBuf], num_threads: i32) -> Vec<VgVoice> {
     let registry = sherpa_onnx_models::models();
 
     let mut voices = Vec::new();
@@ -261,83 +251,41 @@ pub fn local_voices(
                 } else {
                     info.name.clone()
                 };
-                let drivable = matches!(
-                    info.model_type.as_str(),
-                    "vits" | "mms" | "matcha" | "kokoro"
-                );
-                if drivable && engine_pref == "sherpaonnx" {
-                    // lang routes the published lexicon bundle
-                    // (voicegarden-lexicons) for phoneme-map voices;
-                    // MMS-style character-table voices are auto-detected
-                    // by the engine and must NOT get lang — a lexicon
-                    // would phonemize characters.
-                    let mut creds = serde_json::json!({
-                        "modelsDir": models_dir.to_string_lossy(),
-                        "modelId": id,
-                        "numThreads": num_threads.to_string(),
-                    });
-                    if info.model_type != "mms" {
-                        creds["lang"] = serde_json::Value::String(lang.clone());
-                    }
-                    voices.push(VgVoice {
-                        spd_name: format!("{id}#{sid}"),
-                        language: lang.clone(),
-                        variant: String::new(),
-                        engine_id: "sherpaonnx".into(),
-                        engine_voice_id: id.clone(),
-                        credentials: creds.to_string(),
-                        // If lexicon-based phonemization for `lang` fails
-                        // (no published bundle for that language), retry
-                        // the same model without lang — character-based
-                        // phonemization — instead of failing the utterance.
-                        fallback: Some((
-                            "sherpaonnx".into(),
-                            serde_json::json!({
-                                "modelPath": models_dir.to_string_lossy(),
-                                "modelId": id,
-                                "numThreads": num_threads.to_string(),
-                            })
-                            .to_string(),
-                        )),
-                        sample_rate: Some(info.sample_rate),
-                        pcm_rate: info.sample_rate,
-                        ssml_capable: false,
-                        display_name: display.clone(),
-                        gender: "Unknown".into(),
-                        quality: info.quality.clone(),
-                        model_type: info.model_type.clone(),
-                        languages: langs.clone(),
-                        multilingual,
-                        license: info.license.clone(),
-                        num_speakers: info.num_speakers,
-                    });
-                } else {
-                    voices.push(VgVoice {
-                        spd_name: format!("{id}#{sid}"),
-                        language: lang.clone(),
-                        variant: String::new(),
-                        engine_id: "sherpaonnx".into(),
-                        engine_voice_id: sid.to_string(),
-                        credentials: serde_json::json!({
-                            "modelPath": models_dir.to_string_lossy(),
-                            "modelId": id,
-                            "numThreads": num_threads.to_string(),
-                        })
-                        .to_string(),
-                        fallback: None,
-                        sample_rate: Some(info.sample_rate),
-                        pcm_rate: info.sample_rate,
-                        ssml_capable: false,
-                        display_name: display.clone(),
-                        gender: "Unknown".into(),
-                        quality: info.quality.clone(),
-                        model_type: info.model_type.clone(),
-                        languages: langs.clone(),
-                        multilingual,
-                        license: info.license.clone(),
-                        num_speakers: info.num_speakers,
-                    });
-                }
+                // v1.18 sherpa engine credentials: `modelPath` is the
+                // models root (model ids resolve under it — older
+                // wrappers called this "modelsDir"), plus `modelId` and
+                // `numThreads`. sherpa-onnx 2.x dropped the espeak
+                // phonemizer, so phonemization comes from the model's own
+                // assets: a shipped lexicon.txt (MMS/coqui), or one the
+                // engine auto-generates for English piper/matcha/kokoro.
+                // Non-English espeak-orphaned models cannot speak until
+                // upstream grows lexicons for them — doctor reports it.
+                let creds = serde_json::json!({
+                    "modelPath": models_dir.to_string_lossy(),
+                    "modelId": id,
+                    "numThreads": num_threads.to_string(),
+                })
+                .to_string();
+                voices.push(VgVoice {
+                    spd_name: format!("{id}#{sid}"),
+                    language: lang.clone(),
+                    variant: String::new(),
+                    engine_id: "sherpaonnx".into(),
+                    engine_voice_id: id.clone(),
+                    credentials: creds,
+                    fallback: None,
+                    sample_rate: Some(info.sample_rate),
+                    pcm_rate: info.sample_rate,
+                    ssml_capable: false,
+                    display_name: display.clone(),
+                    gender: "Unknown".into(),
+                    quality: info.quality.clone(),
+                    model_type: info.model_type.clone(),
+                    languages: langs.clone(),
+                    multilingual,
+                    license: info.license.clone(),
+                    num_speakers: info.num_speakers,
+                });
             }
         }
     }
@@ -415,7 +363,7 @@ fn variant_for_gender(gender: &str) -> String {
 /// The full merged voice list for a config: local models first, then the
 /// cached cloud voices of credentialed engines (+ edge).
 pub fn merged_voices(cfg: &crate::config::ModuleConfig) -> Vec<VgVoice> {
-    let mut list = local_voices(&cfg.models_dirs(), cfg.num_threads, &cfg.local_engine);
+    let mut list = local_voices(&cfg.models_dirs(), cfg.num_threads);
     let cache = load_voice_cache(&cfg.voice_cache_file);
     let credentials = load_credentials(&cfg.credentials_file);
     list.extend(cloud_voices(&cache, &credentials));
@@ -435,7 +383,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn local_voices_default_to_sherpaonnx_for_drivable_families() {
+    fn local_voices_all_sherpaonnx_with_v118_credentials() {
         let dir = tempfile::tempdir().unwrap();
         // piper-en_US-lessac-high is in the real registry (vits family)
         let vits = dir.path().join("piper-en_US-lessac-high");
@@ -444,51 +392,24 @@ mod tests {
         let kitten = dir.path().join("micro-en-v0_8");
         std::fs::create_dir_all(&kitten).unwrap();
 
-        let fv = local_voices(&[dir.path().to_path_buf()], 2, "sherpaonnx");
-        assert_eq!(fv.len(), 2, "{fv:?}");
-        let vits_v = fv.iter().find(|v| v.spd_name.starts_with("piper")).unwrap();
-        assert_eq!(vits_v.engine_id, "sherpaonnx");
-        assert!(!vits_v.ssml_capable);
-        // plain name, no engine prefix
-        assert_eq!(vits_v.spd_name, "piper-en_US-lessac-high#0");
-        // sherpa fallback attached
-        let (fb_id, fb_creds) = vits_v.fallback.as_ref().unwrap();
-        assert_eq!(fb_id, "sherpaonnx");
-        assert!(fb_creds.contains("\"modelPath\""));
-        // kitten stays on sherpa (audio-LM family)
-        let kitten_v = fv
+        let voices = local_voices(&[dir.path().to_path_buf()], 2);
+        assert_eq!(voices.len(), 2, "{voices:?}");
+        for v in &voices {
+            assert_eq!(v.engine_id, "sherpaonnx");
+            assert!(!v.ssml_capable);
+            assert!(v.fallback.is_none());
+            // v1.18 sherpa engine credential shape
+            assert!(v.credentials.contains("\"modelPath\""));
+            assert!(v.credentials.contains("\"modelId\""));
+            assert!(v.credentials.contains("\"numThreads\""));
+            // the voice id doubles as the engine's model id
+            let id_only = v.spd_name.split('#').next().unwrap_or_default();
+            assert_eq!(v.engine_voice_id, id_only);
+        }
+        // plain names, no engine prefix
+        assert!(voices
             .iter()
-            .find(|v| v.spd_name.starts_with("micro-en"))
-            .unwrap();
-        assert_eq!(kitten_v.engine_id, "sherpaonnx");
-        assert!(!kitten_v.ssml_capable);
-        assert!(kitten_v.fallback.is_none());
-    }
-
-    #[test]
-    fn local_voices_sherpa_pref_restores_sherpa_for_everything() {
-        let dir = tempfile::tempdir().unwrap();
-        let vits = dir.path().join("piper-en_US-lessac-high");
-        std::fs::create_dir_all(&vits).unwrap();
-        let sv = local_voices(&[dir.path().to_path_buf()], 2, "sherpaonnx");
-        assert_eq!(sv.len(), 1);
-        assert_eq!(sv[0].engine_id, "sherpaonnx");
-        assert!(!sv[0].ssml_capable);
-        // same plain name: saved selections survive the preference flip
-        assert_eq!(sv[0].spd_name, "piper-en_US-lessac-high#0");
-    }
-
-    #[test]
-    fn local_engine_config_parses_and_rejects() {
-        let mut cfg = crate::config::ModuleConfig::default();
-        assert_eq!(cfg.local_engine, "sherpaonnx");
-        cfg.apply("LocalEngine sherpaonnx\n");
-        assert_eq!(cfg.local_engine, "sherpaonnx");
-        cfg.apply("LocalEngine nonsense\n");
-        assert_eq!(
-            cfg.local_engine, "sherpaonnx",
-            "invalid value must not change it"
-        );
+            .any(|v| v.spd_name == "piper-en_US-lessac-high#0"));
     }
 
     #[test]

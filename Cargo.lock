@@ -1972,7 +1972,7 @@ dependencies = [
 
 [[package]]
 name = "voicegarden-cli"
-version = "0.4.4"
+version = "0.5.0"
 dependencies = [
  "clap",
  "rpassword",
@@ -1986,7 +1986,7 @@ dependencies = [
 
 [[package]]
 name = "voicegarden-spd"
-version = "0.4.4"
+version = "0.5.0"
 dependencies = [
  "cc",
  "libc",
