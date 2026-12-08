@@ -376,7 +376,7 @@ fn cmd_bench(voice: &str, text: &str, runs: usize, cfg_path: Option<&str>) -> Re
         .ok_or_else(|| format!("voice '{voice}' not found — see `voice search`"))?;
 
     let engine = rust_tts_wrapper::create_engine(&v.engine_id, &v.credentials)
-        .ok_or_else(|| format!("engine '{}' unavailable", v.engine_id))?;
+        .map_err(|e| format!("engine '{}' unavailable: {}", v.engine_id, e.message))?;
 
     let synth_once = || -> Result<(usize, std::time::Duration), String> {
         let mut total = 0usize;

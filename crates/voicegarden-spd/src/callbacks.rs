@@ -90,7 +90,15 @@ fn engine_for(voice: &VgVoice) -> Option<Arc<dyn TtsEngine>> {
     if let Some(engine) = cache.get(&cache_key) {
         return Some(Arc::clone(engine));
     }
-    let engine = rust_tts_wrapper::create_engine(&voice.engine_id, &voice.credentials)?;
+    let engine = rust_tts_wrapper::create_engine(&voice.engine_id, &voice.credentials)
+        .map_err(|e| {
+            // Setup errors are already redacted by the wrapper.
+            eprintln!(
+                "voicegarden-spd: engine '{}' setup failed: {}",
+                e.engine_id, e.message
+            );
+        })
+        .ok()?;
     cache.insert(cache_key, Arc::clone(&engine));
     Some(engine)
 }

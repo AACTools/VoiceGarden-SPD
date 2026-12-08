@@ -81,7 +81,7 @@ first_voice() { # first_voice search-args...
     "$VG" voice search "$@" 2>/dev/null | awk 'NR>1 && $1 != "" && $1 !~ /^→/ {print $1; exit}'
 }
 
-echo "VoiceGarden-SPD e2e check — $($VG --version 2>/dev/null || echo "$VG")"
+echo "VoiceGarden-SPD e2e check — $VG ($($VG --version 2>/dev/null || echo unknown))"
 echo
 
 # --- 1. local models --------------------------------------------------------

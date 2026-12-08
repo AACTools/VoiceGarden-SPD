@@ -293,9 +293,8 @@ fn speak_inner(
 }
 
 /// `allow_fallback`: one retry through `voice.fallback` when the primary
-/// engine failed before any audio flowed (e.g. floravox cannot load an
-/// unexpected graph variant → sherpa-onnx takes the utterance instead of
-/// the client hearing silence-as-success).
+/// engine failed before any audio flowed, so the client hears the
+/// fallback engine's audio instead of silence-as-success.
 #[allow(clippy::too_many_arguments)]
 fn speak_engine(
     engine: &Arc<dyn TtsEngine>,
@@ -443,8 +442,7 @@ fn speak_engine(
                              retrying via {fb_id}",
                             voice.engine_id
                         );
-                        if let Some(fb_engine) = rust_tts_wrapper::create_engine(fb_id, fb_creds) {
-                            let fb_engine = Arc::new(fb_engine);
+                        if let Ok(fb_engine) = rust_tts_wrapper::create_engine(fb_id, fb_creds) {
                             let mut fb_voice = voice.clone();
                             fb_voice.engine_id = fb_id.clone();
                             fb_voice.credentials = fb_creds.clone();

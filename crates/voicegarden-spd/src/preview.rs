@@ -9,7 +9,7 @@ use crate::voices::{cloud_pcm_rate, VgVoice};
 /// the player command line to use (best-effort). No speechd involved.
 pub fn preview_wav(voice: &VgVoice, text: &str) -> Result<(PathBuf, Option<String>), String> {
     let engine = rust_tts_wrapper::create_engine(&voice.engine_id, &voice.credentials)
-        .ok_or_else(|| format!("engine '{}' unavailable", voice.engine_id))?;
+        .map_err(|e| format!("engine '{}' unavailable: {}", voice.engine_id, e.message))?;
 
     let rate = if matches!(voice.engine_id.as_str(), "sherpaonnx") {
         voice.sample_rate.unwrap_or(22_050)
