@@ -69,8 +69,9 @@ EOF
 cmd_teardown() {
     kill "$(cat $VGPID 2>/dev/null)" 2>/dev/null || true
     kill "$(cat "$OUT/ffmpeg.pid" 2>/dev/null)" 2>/dev/null || true
-    $METADATA -n settings 0 default.audio.sink '""' > /dev/null 2>&1
-    $METADATA -n settings 0 default.configured.audio.sink '""' > /dev/null 2>&1
+    # NB: never touch default-sink metadata here — an empty-string value
+    # breaks all pulse-client routing on the session (found the hard
+    # way). The alsa-routed daemon needs no default-sink override at all.
     local id
     id=$(sink_id); [ -n "$id" ] && $PW destroy "$id"
     systemctl --user restart speech-dispatcher.service 2>/dev/null || true
