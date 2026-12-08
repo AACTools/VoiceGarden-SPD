@@ -1,6 +1,7 @@
 //! voicegarden-spd — management CLI for the VoiceGarden speech-dispatcher
 //! module: engine credentials, voice search, install/diagnostics.
 
+mod clone;
 mod doctor;
 mod engine;
 mod lexicon;
@@ -78,6 +79,9 @@ enum Cmd {
     /// Phonetic lexicon bundles for the installed models (network)
     #[command(subcommand)]
     Lexicon(lexicon::LexiconCmd),
+    /// Cloned voices: zero-shot model + reference clip (pocket/zipvoice)
+    #[command(subcommand)]
+    Clone(clone::CloneCmd),
     /// (alias for `voice list`)
     Voices,
     /// Engine management: credentials, verification, cache
@@ -119,6 +123,9 @@ fn main() -> ExitCode {
         Cmd::MigrateModels => cmd_migrate_models(),
         Cmd::Lexicon(cmd) => {
             return lexicon::run(cmd, &load_cfg(cfg_path));
+        }
+        Cmd::Clone(cmd) => {
+            return clone::run(cmd, &load_cfg(cfg_path));
         }
         Cmd::Voices => crate::voice::list(cfg_path, &voice::ListArgs),
         Cmd::Engine(cmd) => engine::run(cmd, cfg_path),

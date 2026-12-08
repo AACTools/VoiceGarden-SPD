@@ -76,10 +76,18 @@ fn install(model_id: &str) -> Result<(), String> {
     }
 
     // Check model type compatibility with the sherpa-onnx engine.
-    // The wrapper's sherpa engine drives piper-family models
-    // (vits, mms, matcha, kokoro) and supertonic; other families
-    // may or may not be spoken.
-    let supported = ["vits", "mms", "matcha", "kokoro", "supertonic"];
+    // vits/mms/matcha/kokoro/supertonic are spoken directly; pocket and
+    // zipvoice are the zero-shot cloning families (voice via a
+    // reference clip — see `voicegarden-spd clone create`).
+    let supported = [
+        "vits",
+        "mms",
+        "matcha",
+        "kokoro",
+        "supertonic",
+        "pocket",
+        "zipvoice",
+    ];
     if !supported.contains(&model.model_type.as_str()) {
         eprintln!(
             "{}",
@@ -204,6 +212,35 @@ fn install(model_id: &str) -> Result<(), String> {
                     st.yellow("⚠ "),
                     vocoder_path.display()
                 );
+            }
+        }
+    }
+
+    // zipvoice (the multilingual zero-shot cloning family) also needs a
+    // vocoder — vocos_24khz, expected in the models root next to the
+    // model directory.
+    if model.model_type == "zipvoice" {
+        if let Some(models_root) = target.parent() {
+            let vocoder_path = models_root.join("vocos_24khz.onnx");
+            let vocoder_url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models/vocos_24khz.onnx";
+            if !vocoder_path.exists() {
+                eprintln!(
+                    "{}Downloading vocoder vocos_24khz.onnx from {vocoder_url}…",
+                    st.dim("↓ ")
+                );
+                let status = std::process::Command::new("curl")
+                    .args(["-fsSL", "-o", &vocoder_path.to_string_lossy(), vocoder_url])
+                    .stdout(std::process::Stdio::inherit())
+                    .stderr(std::process::Stdio::inherit())
+                    .status()
+                    .map_err(|e| format!("could not run curl: {e}"))?;
+                if !status.success() {
+                    eprintln!(
+                        "{}  Zipvoice models need the vocos_24khz.onnx vocoder.\n  Place one at {} to enable this voice.",
+                        st.yellow("⚠ "),
+                        vocoder_path.display()
+                    );
+                }
             }
         }
     }

@@ -366,6 +366,9 @@ fn variant_for_gender(gender: &str) -> String {
 /// cached cloud voices of credentialed engines (+ edge).
 pub fn merged_voices(cfg: &crate::config::ModuleConfig) -> Vec<VgVoice> {
     let mut list = local_voices(&cfg.models_dirs(), cfg.num_threads);
+    // User-created clones (pocket/zipvoice + a reference clip) come after
+    // the installed models — `clone-<name>#0`.
+    list.extend(crate::clones::clone_voices(cfg));
     let cache = load_voice_cache(&cfg.voice_cache_file);
     let credentials = load_credentials(&cfg.credentials_file);
     list.extend(cloud_voices(&cache, &credentials));
