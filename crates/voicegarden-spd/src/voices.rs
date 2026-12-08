@@ -217,18 +217,17 @@ pub struct CachedVoice {
     pub lang: String,
 }
 
-/// Build one voice per installed model, driven by the configured local
-/// engine (`ModuleConfig::local_engine`, default floravox):
+/// Build one voice per installed model, driven by the local engine
+/// (`ModuleConfig::local_engine`, sherpaonnx only — the wrapper's
+/// floravox engine is deliberately unsupported until it has a final
+/// upstream release):
 ///
-/// * drivable family (registry `engines` field: vits/mms/matcha/kokoro)
-///   with floravox preferred results in a floravox voice (native SSML,
-///   SpeechMarkdown, measured word timings, plus a sherpa fallback for
-///   load failures)
-/// * everything else results in a sherpa-onnx voice (the only engine
-///   that can)
+/// * drivable families (vits/mms/matcha/kokoro) get a `lang` credential
+///   when the engine can use it for phonemization (MMS character-table
+///   voices do not — a lexicon would phonemize characters)
+/// * every model becomes a sherpa-onnx voice
 ///
-/// Voice names stay `<id>#<speaker>` either way, so saved selections keep
-/// working when the engine preference flips.
+/// Voice names stay `<id>#<speaker>`, so saved selections keep working.
 pub fn local_voices(
     models_dirs: &[std::path::PathBuf],
     num_threads: i32,
@@ -287,8 +286,10 @@ pub fn local_voices(
                         engine_id: "sherpaonnx".into(),
                         engine_voice_id: id.clone(),
                         credentials: creds.to_string(),
-                        // If floravox cannot load this model's graph,
-                        // speak through sherpa-onnx instead of failing.
+                        // If lexicon-based phonemization for `lang` fails
+                        // (no published bundle for that language), retry
+                        // the same model without lang — character-based
+                        // phonemization — instead of failing the utterance.
                         fallback: Some((
                             "sherpaonnx".into(),
                             serde_json::json!({

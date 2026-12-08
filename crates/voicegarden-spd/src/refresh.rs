@@ -77,7 +77,7 @@ pub fn run_refresh(
             .to_string();
         println!("voicegarden-spd: listing voices for {engine_id}…");
         match rust_tts_wrapper::create_engine(engine_id, &creds_json) {
-            Some(engine) => match engine.get_voices() {
+            Ok(engine) => match engine.get_voices() {
                 Ok(list) => {
                     let cached: Vec<CachedVoice> = list
                         .iter()
@@ -97,9 +97,9 @@ pub fn run_refresh(
                     eprintln!("voicegarden-spd:   {engine_id} failed: {e}");
                 }
             },
-            None => {
-                failures.push(format!("{engine_id}: unknown engine"));
-                eprintln!("voicegarden-spd:   unknown engine '{engine_id}'");
+            Err(e) => {
+                failures.push(format!("{engine_id}: {e}"));
+                eprintln!("voicegarden-spd:   {engine_id} unavailable: {e}");
             }
         }
     }

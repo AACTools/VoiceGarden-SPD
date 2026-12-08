@@ -308,7 +308,7 @@ pub(crate) fn check_model(voice_name: &str) -> Result<(), String> {
         .ok_or_else(|| format!("voice '{voice_name}' not found"))?;
 
     let engine = rust_tts_wrapper::create_engine(&v.engine_id, &v.credentials)
-        .ok_or_else(|| format!("engine '{}' unavailable", v.engine_id))?;
+        .map_err(|e| format!("engine '{}' unavailable: {}", v.engine_id, e.message))?;
     let mut total = 0usize;
     engine
         .speak_sync(

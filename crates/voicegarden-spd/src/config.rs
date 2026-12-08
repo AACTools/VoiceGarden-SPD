@@ -118,8 +118,8 @@ impl ModuleConfig {
                         self.local_engine = value;
                     } else {
                         eprintln!(
-                            "voicegarden-spd: LocalEngine must be floravox or \
-                             sherpaonnx (got {value:?}); keeping {}",
+                            "voicegarden-spd: LocalEngine must be sherpaonnx \
+                             (got {value:?}); keeping {}",
                             self.local_engine
                         );
                     }

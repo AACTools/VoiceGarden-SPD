@@ -75,16 +75,16 @@ fn install(model_id: &str) -> Result<(), String> {
         return Err("aborting installation of fp16 model".into());
     }
 
-    // Check model type compatibility with the floravox engine.
-    // floravox drives piper-family models (vits, mms, matcha, kokoro).
-    // Audio-LM families (kitten, pocket, supertonic, zipvoice) were
-    // removed in v0.4.1.
-    let supported = ["vits", "mms", "matcha", "kokoro"];
+    // Check model type compatibility with the sherpa-onnx engine.
+    // The wrapper's sherpa engine drives piper-family models
+    // (vits, mms, matcha, kokoro) and supertonic; other families
+    // may or may not be spoken.
+    let supported = ["vits", "mms", "matcha", "kokoro", "supertonic"];
     if !supported.contains(&model.model_type.as_str()) {
         eprintln!(
             "{}",
             st.yellow(&format!(
-                "⚠ model type '{}' may not be supported by the floravox engine.\n  Supported types: {}. Install anyway?",
+                "⚠ model type '{}' may not be supported by the sherpa-onnx engine.\n  Supported types: {}. Install anyway?",
                 model.model_type,
                 supported.join(", ")
             ))
@@ -172,7 +172,7 @@ fn install(model_id: &str) -> Result<(), String> {
     }
 
     // Generate a minimal .onnx.json if the model has a config.json
-    // (vits/piper models). The floravox engine requires this for
+    // (vits/piper models). The sherpa-onnx engine uses this for
     // voice discovery — it provides language + audio metadata.
     let _config_path = target.join("config.json");
     let _onnx_path = find_onnx_in_dir(&target);
@@ -428,7 +428,7 @@ fn find(
 }
 
 /// Read tokens.txt and case-fold the keys to lowercase.
-/// This is needed because the floravox engine's CharFrontend lowercases
+/// This is needed because the engine's character frontend lowercases
 /// input text, but some models (Coqui) have uppercase tokens.
 fn tokens_txt_map_casefold(path: &std::path::Path) -> Option<serde_json::Value> {
     let text = std::fs::read_to_string(path).ok()?;
