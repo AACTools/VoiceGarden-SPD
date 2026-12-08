@@ -16,7 +16,12 @@ jobs:
       matrix:
         include:
           - arch: x86_64
-            runner: ubuntu-latest        # glibc 2.39+ — ort's prebuilt
+            runner: ubuntu-24.04        # PINNED, not ubuntu-latest: the
+                                        # label drifted to 26.04 (glibc
+                                        # 2.43), which links the binary
+                                        # against 2.43 and breaks every
+                                        # older glibc. 24.04's 2.39 is the
+                                        # floor: ort's prebuilt
                                         # onnxruntime needs 2.38 symbols;
                                         # speechd 0.12 distros all ship it
             deb_arch: amd64
