@@ -25,7 +25,7 @@ for i, w in enumerate(WORDS):
     parts.append(f"<mark name=\"w{i}\"/>{w}")
 ssml = "<speak>" + " ".join(parts) + "</speak>"
 
-print(f"module : {MOD}")
+print(f"module : {os.path.basename(MOD)}")
 print(f"voice  : {VOICE}")
 print(f"text   : {' '.join(WORDS)}\n")
 

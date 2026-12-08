@@ -52,7 +52,7 @@ type_run_speak() {  # speaking commands: hold while the audio plays
     pause
     eval "$line"
     printf '\033[1;33m# (speaking…)\033[0m\n'
-    sleep "${SPEAK_HOLD:-6}"
+    sleep "${SPEAK_HOLD:-10}"
 }
 
 hr "1 · install check + voice inventory"
@@ -65,14 +65,14 @@ want 2 && say "install it — a 60 MB download, once"
 want 2 && type_run "$VG model install piper-en_US-amy-low | tail -3"
 want 2 && say "sherpa-onnx 2.x phonemizes through voicegarden lexicon bundles"
 want 2 && type_run "$VG lexicon list"
-want 2 && type_run_speak "spd-say -o voicegarden-spd -y piper-en_US-amy-low#0 'Hello from VoiceGarden.'"
+want 2 && type_run_speak "spd-say -r -20 -o voicegarden-spd -y piper-en_US-amy-low#0 'Hello from VoiceGarden.'"
 
 hr "3 · clone a voice from a 5-second clip"
 want 3 && say "pocket: English, no transcript needed"
 want 3 && type_run "$VG clone list || true"
 want 3 && type_run "$VG clone create demo --model kyutai-en-pocket-tts-int8 --reference \"\$DEMO_REFERENCE_WAV\""
 want 3 && type_run "$VG clone list"
-want 3 && type_run_speak "spd-say -o voicegarden-spd -y clone-demo#0 'This is my cloned voice.'"
+want 3 && type_run_speak "spd-say -r -20 -o voicegarden-spd -y clone-demo#0 'This is my cloned voice.'"
 
 hr "4 · cloud voices — key stays in the environment"
 if want 4; then
@@ -83,7 +83,7 @@ if want 4; then
         say "the key is typed as \$DEMO_AZURE_KEY — never shown"
         type_run "$VG engine add azure --set \"subscriptionKey=\$DEMO_AZURE_KEY\" --set \"region=\$DEMO_AZURE_REGION\" | tail -2"
         type_run "$VG voice search --engine azure --lang en-GB | head -5"
-        type_run_speak "spd-say -o voicegarden-spd -y azure/en-GB-SoniaNeural 'Hello from Azure.'"
+        type_run_speak "spd-say -r -20 -o voicegarden-spd -y azure/en-GB-SoniaNeural 'Hello from Azure.'"
     fi
 fi
 

@@ -18,7 +18,11 @@ SINK=vg-demo-null
 OUT=${OUT:-/tmp/opencode/demo-recordings}
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 
-export VGSPD_BIN="$REPO/target/release/voicegarden-spd"
+export VGSPD_BIN="${VGSPD_BIN:-voicegarden-spd}"
+# Short on-camera commands: put the release dir on PATH so the typed
+# lines read `voicegarden-spd model find …` instead of the full
+# target/release path.
+export PATH="$REPO/target/release:$PATH"
 export SPEECHD_ADDRESS="unix_socket:$VGSOCK"
 export DEMO_REFERENCE_WAV="${DEMO_REFERENCE_WAV:-$HOME/GitHub/AACTools/bristol-voice-cloning-workshop/audio/original/will-reference-5s.wav}"
 # DEMO_AZURE_KEY / DEMO_AZURE_REGION come from the caller's environment.
@@ -76,7 +80,9 @@ for i in range(0, len(a), step):
         in_seg = True
     elif peak <= 2000:
         in_seg = False
-print("speech-segments", segs)
+    if peak > 2000:
+        last = (i + step) // step
+print(f"speech-segments {segs} last {last}")
 sys.exit(0 if segs > 0 else 1)
 EOF
 }
@@ -87,6 +93,19 @@ cmd_scene() {
     rm -f "$cast" "$wav" "$gif" "$mp4"
     # fresh daemon per scene: the drain quirk can stall the message loop
     cmd_setup
+    # warm the module's model load off-camera: the first utterance in a
+    # fresh module process pays the model load, which would otherwise
+    # show as dead air mid-take
+    local warmvoice=""
+    case $n in
+        2) warmvoice="piper-en_US-amy-low#0" ;;
+        3) warmvoice="clone-demo#0" ;;
+        4) warmvoice="azure/en-GB-SoniaNeural" ;;
+    esac
+    if [ -n "$warmvoice" ]; then
+        timeout 15 spd-say -o voicegarden-spd -y "$warmvoice" "warmup" > /dev/null 2>&1 || true
+        sleep 6
+    fi
     # Audio capture: ffmpeg's pulse input on the null-sink monitor.
     # (pw-record ignores --target for sinks and silently captures the
     # default source instead — found the hard way.)
@@ -102,10 +121,11 @@ cmd_scene() {
     echo "--- verify scene $n"
     if [ ! -s "$cast" ]; then echo "FAIL: empty cast"; return 1; fi
     if grep -aq "702 END" "$cast"; then echo "  word-timing events: ok"; fi
-    local speech=0
+    local speech=0 speech_end=0
     if [ -s "$wav" ]; then
         if audio_has_speech "$wav" > "$OUT/scene-$n.audio-check"; then
             speech=1
+            speech_end=$(awk '{print $NF}' "$OUT/scene-$n.audio-check")
             echo "  audio: $(cat "$OUT/scene-$n.audio-check")"
         else
             echo "  audio: silent (no speech captured)"
@@ -114,9 +134,15 @@ cmd_scene() {
     # Real-time render: no idle collapsing, so the muxed audio stays in sync
     ~/.local/bin/agg "$cast" "$gif" 2>/dev/null && echo "  gif: $(du -h "$gif" | cut -f1)"
     if [ "$speech" = 1 ]; then
-        ffmpeg -y -loglevel error -ss "$lead" -i "$gif" -i "$wav" \
-            -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$mp4" \
-            && echo "  mp4: $(du -h "$mp4" | cut -f1)"
+        # tpad clones the last frame so the video runs to the end of the
+        # speech; -t ends it shortly after the last word — no clipped
+        # audio, no dead tail.
+        local dur=$((speech_end + 2))
+        ffmpeg -y -loglevel error -i "$gif" -ss "$lead" -i "$wav" \
+            -filter_complex "[0:v]tpad=stop_mode=clone:stop_duration=12[v]" \
+            -map "[v]" -map 1:a -c:v libx264 -pix_fmt yuv420p -c:a aac \
+            -t "$dur" "$mp4" \
+            && echo "  mp4: $(du -h "$mp4" | cut -f1) (${dur}s)"
     fi
 }
 
