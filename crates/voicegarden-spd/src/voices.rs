@@ -217,6 +217,49 @@ pub struct CachedVoice {
     pub lang: String,
 }
 
+/// The model's actual output rate, read from its own config file
+/// (`<model-id>/*.onnx.json`) next to the onnx graph.
+///
+/// The registry's `sample_rate` has been wrong for some entries — piper
+/// 16 kHz voices (x_low/low) are listed at 22050, which made the module
+/// declare the wrong rate to the daemon and play every utterance ~1.4x
+/// fast (chipmunk). The model's own file is the ground truth; the
+/// registry value is only the fallback.
+fn model_dir_sample_rate(model_dir: &Path) -> Option<u32> {
+    let entries = std::fs::read_dir(model_dir).ok()?;
+    let mut found: Option<u32> = None;
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        if !name.ends_with(".onnx.json") {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(entry.path()) else {
+            continue;
+        };
+        let Ok(cfg) = serde_json::from_str::<serde_json::Value>(&text) else {
+            continue;
+        };
+        // Layouts seen in the wild: top-level "sample_rate", or nested
+        // under "audio" / "dataset".
+        for key in ["sample_rate"] {
+            if let Some(rate) = cfg.get(key).and_then(serde_json::Value::as_u64) {
+                found = Some(u32::try_from(rate).ok()?);
+            }
+        }
+        for parent in ["audio", "dataset"] {
+            if let Some(rate) = cfg
+                .get(parent)
+                .and_then(|a| a.get("sample_rate"))
+                .and_then(serde_json::Value::as_u64)
+            {
+                found = Some(u32::try_from(rate).ok()?);
+            }
+        }
+    }
+    found
+}
+
 /// Build one voice per installed model, driven by the sherpa-onnx
 /// engine (the only local engine supported; the wrapper's floravox
 /// engine is deliberately unsupported until it has a final upstream
@@ -245,6 +288,7 @@ pub fn local_voices(models_dirs: &[std::path::PathBuf], num_threads: i32) -> Vec
             let lang = langs.first().cloned().unwrap_or_default();
             let multilingual = langs.len() > 1;
             let num_speakers = info.num_speakers.max(1);
+            let actual_rate = model_dir_sample_rate(&entry.path()).unwrap_or(info.sample_rate);
             for sid in 0..num_speakers {
                 let display = if num_speakers > 1 {
                     format!("{} (speaker {sid})", info.name)
@@ -276,8 +320,11 @@ pub fn local_voices(models_dirs: &[std::path::PathBuf], num_threads: i32) -> Vec
                     engine_voice_id: id.clone(),
                     credentials: creds,
                     fallback: None,
-                    sample_rate: Some(info.sample_rate),
-                    pcm_rate: info.sample_rate,
+                    // the model's own config wins — the registry's rate
+                    // is wrong for some piper voices (16k listed as
+                    // 22050 → chipmunk playback)
+                    sample_rate: Some(actual_rate),
+                    pcm_rate: actual_rate,
                     ssml_capable: false,
                     display_name: display.clone(),
                     gender: "Unknown".into(),
