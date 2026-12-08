@@ -78,6 +78,8 @@ voicegarden-spd uninstall [--no-restart]
 voicegarden-spd refresh [ENGINES…]        # fetch cloud voice lists (network)
 voicegarden-spd bench <voice> [text] [N]  # cold/warm synthesis timings
 voicegarden-spd migrate-models            # move legacy model dirs to the primary path
+voicegarden-spd lexicon install           # provision voicegarden lexicon bundles (network)
+voicegarden-spd clone create <name> …     # clone a voice from a reference clip
 ```
 
 ### Engines
@@ -92,6 +94,31 @@ voicegarden-spd engine remove openai      # drop credentials + cached voices
 ```
 
 `engine add` verifies credentials against the provider **before** saving (bad keys abort with nothing written; `--force` overrides) and refreshes just that engine's voice cache afterwards.
+
+### Cloned voices
+
+Clone a voice from a reference clip with a zero-shot model — the Linux counterpart of VoiceGarden-AVSynth's Cloning view, via the CLI:
+
+```bash
+voicegarden-spd model install kyutai-en-pocket-tts-int8        # pocket: English, no transcript needed
+voicegarden-spd clone create alice \
+    --model kyutai-en-pocket-tts-int8 \
+    --reference ~/clips/alice-reference.wav
+spd-say -o voicegarden-spd -y clone-alice#0 "Hello from my cloned voice."
+```
+
+Clones are saved in `~/.config/voicegarden-spd/clones.json` and appear in every speech-dispatcher client as `clone-<name>#0` (restart the daemon to pick up new ones). Two model families:
+
+- **pocket** (`kyutai-en-pocket-tts-int8`, ~94 MB) — English, `referenceAudio` only
+- **zipvoice** (`zipvoice-zh_en-emilia-distill-int8`, multilingual zh+en) — requires the clip's **exact transcript** via `--text`; `model install` fetches its `vocos_24khz.onnx` vocoder automatically
+
+```bash
+voicegarden-spd clone list               # saved clones + references
+voicegarden-spd clone test alice "text"  # hear it without speechd
+voicegarden-spd clone remove alice
+```
+
+Reference clips are 16-bit mono PCM wavs, ~5–20 s of continuous speech (a consent phrase works well and doubles as the transcript). Transcribe one with any whisper variant if the transcript is required.
 
 ### Voice search
 

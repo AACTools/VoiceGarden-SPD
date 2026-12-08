@@ -12,6 +12,7 @@
 )]
 
 pub mod callbacks;
+pub mod clones;
 pub mod config;
 pub mod credentials;
 pub mod glue;
