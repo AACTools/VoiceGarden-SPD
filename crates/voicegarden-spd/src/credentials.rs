@@ -155,7 +155,8 @@ mod tests {
     fn mask_short_and_long() {
         assert_eq!(mask("abc"), "••••");
         assert_eq!(mask("12345678"), "••••");
-        assert_eq!(mask("REDACTED-GOOGLE-API-KEY"), "AIza…HA");
+        // Synthetic Google-shaped key (never a real one).
+        assert_eq!(mask("AIzaSyA1234567890-_bcdefGHIjklMNOpqrstuVW"), "AIza…VW");
     }
 
     #[test]
