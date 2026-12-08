@@ -139,13 +139,10 @@ jobs:
           tar -xjf piper.tar.bz2 -C piper-en_US-amy-low --strip-components=1
           rm piper.tar.bz2
           # sherpa-onnx 2.x dropped the espeak phonemizer: English
-          # piper/matcha/kokoro models need a generated lexicon, which
-          # needs the voicegarden eng-US bundle (gruut lexicon + p2p
-          # pairs) provisioned under ~/.voicegarden/lexicons/eng-US/.
-          mkdir -p ~/.voicegarden/lexicons/eng-US
-          curl -fsSL \
-            https://github.com/AACTools/voicegarden-lexicons/releases/latest/download/eng-US.tar.gz \
-            | tar -xz -C ~/.voicegarden/lexicons/eng-US
+          # piper/matcha/kokoro models need the voicegarden eng-US
+          # bundle for lexicon generation — provisioned via the real
+          # CLI command (dogfoods the lexicon install path).
+          "$GITHUB_WORKSPACE/target/debug/voicegarden-spd" lexicon install
           speech-dispatcher --spawn
           sleep 2
           spd-say -o voicegarden-spd -y piper-en_US-amy-low#0 -w "Hello from the VoiceGarden speech dispatcher module."

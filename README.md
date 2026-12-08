@@ -7,7 +7,7 @@ Powered by [rust-tts-wrapper](https://github.com/AACTools/rust-tts-wrapper). Lin
 ## What you get
 
 - **Offline neural voices** — any sherpa-onnx model (Kokoro, Piper, Matcha, MMS, Supertonic, …) installed under `ModelsDir` appears as a system voice
-- **Local speech runs on rust-tts-wrapper's sherpa-onnx engine** (pinned v1.18): SpeechMarkdown, per-sentence streaming, and word timings for index marks; models ship or auto-generate their phonetic lexicon (sherpa-onnx 2.x dropped the espeak phonemizer, so non-English espeak-orphaned models — e.g. Dutch piper — cannot speak until upstream grows lexicons for them; `doctor` reports exactly which). The wrapper's newer offline `floravox` engine is deliberately **not** exposed here until it has a final upstream release
+- **Local speech runs on rust-tts-wrapper's sherpa-onnx engine** (pinned v1.18): SpeechMarkdown, per-sentence streaming, and word timings for index marks. sherpa-onnx 2.x dropped the espeak phonemizer, so espeak-orphaned models phonemize through [voicegarden-lexicons](https://github.com/AACTools/voicegarden-lexicons) bundles — `voicegarden-spd lexicon install` provisions them (see below). The wrapper's newer offline `floravox` engine is deliberately **not** exposed here until it has a final upstream release
 - **Cloud voices** — 23 engines with credentials configured once in `engines.json` (see rust-tts-wrapper's catalogue; the crate's native `system` engine is deliberately **not** exposed here to avoid routing speech-dispatcher back into itself)
 - **Streaming audio** — cloud PCM is handed to the speech-dispatcher server as chunks arrive from the network (rust-tts-wrapper decodes MP3 incrementally); sherpa-onnx models stream sentence batches as each sentence finishes synthesising
 - **Word highlighting** — `<mark>` index marks (including speechd's own `__spd_N` pause marks) are mapped to engine word timings and reported in sync with playback: real timings for Azure/Edge/Google, progressively-anchored estimates elsewhere. Verified end-to-end with a raw SSIP client (marks arrive as each word is spoken).
@@ -120,15 +120,14 @@ voicegarden-spd model find kokoro --multilingual        # ● marks installed; s
 
 **Local (sherpa-onnx).** Models live in `~/.local/share/voicegarden/sherpa-onnx-models/<model-id>/` — one directory per model. The legacy rust-tts-wrapper layout (`~/.rust-tts-wrapper/sherpaonnx`) is still scanned as a fallback so existing installs keep working, and `voicegarden-spd migrate-models` moves them over. Each model × speaker becomes a voice named `<model-id>#<speaker>`, e.g. `kokoro-en-v1.1-v0_19#1`.
 
-**English lexicon bundle.** sherpa-onnx 2.x removed the espeak phonemizer, so English piper/matcha/kokoro models phonemize through a lexicon the engine generates from the [voicegarden eng-US bundle](https://github.com/AACTools/voicegarden-lexicons/releases) (gruut lexicon + p2p pairs). Provision it once:
+**Lexicon bundles (required for piper/matcha/kokoro models).** sherpa-onnx 2.x removed the espeak phonemizer, so espeak-orphaned models phonemize through [voicegarden-lexicons](https://github.com/AACTools/voicegarden-lexicons) bundles: English models get a lexicon generated from the `eng-US` bundle (gruut lexicon + p2p pairs), and other languages are handled through the engine's `lexiconCompat` conversion of their language bundle (`nld` for Dutch, `deu` for German, …). Provision everything your installed models need in one command:
 
 ```bash
-mkdir -p ~/.voicegarden/lexicons/eng-US
-curl -fsSL https://github.com/AACTools/voicegarden-lexicons/releases/latest/download/eng-US.tar.gz \
-  | tar -xz -C ~/.voicegarden/lexicons/eng-US
+voicegarden-spd lexicon install     # downloads to ~/.voicegarden/lexicons/
+voicegarden-spd lexicon list        # what's needed / cached
 ```
 
-Models shipping their own `lexicon.txt` (MMS, coqui) don't need it; non-English espeak-orphaned models (e.g. Dutch piper) cannot speak until upstream grows lexicons for them — `voicegarden-spd doctor` says which.
+Models shipping their own `lexicon.txt` (MMS, coqui) don't need it; `voicegarden-spd doctor` points at this command when a model fails for lack of a lexicon.
 
 **Cloud.** Write credentials to `~/.config/voicegarden-spd/engines.json` (mode 0600):
 

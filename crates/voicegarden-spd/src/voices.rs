@@ -254,16 +254,18 @@ pub fn local_voices(models_dirs: &[std::path::PathBuf], num_threads: i32) -> Vec
                 // v1.18 sherpa engine credentials: `modelPath` is the
                 // models root (model ids resolve under it — older
                 // wrappers called this "modelsDir"), plus `modelId` and
-                // `numThreads`. sherpa-onnx 2.x dropped the espeak
-                // phonemizer, so phonemization comes from the model's own
-                // assets: a shipped lexicon.txt (MMS/coqui), or one the
-                // engine auto-generates for English piper/matcha/kokoro.
-                // Non-English espeak-orphaned models cannot speak until
-                // upstream grows lexicons for them — doctor reports it.
+                // `numThreads`. `lexiconCompat` opts non-English
+                // piper/vits models into the voicegarden-lexicons
+                // route: when the language's bundle is provisioned
+                // under ~/.voicegarden/lexicons/ (see `voicegarden-spd
+                // lexicon install`), the engine converts it into a
+                // sherpa lexicon.txt on first use (sherpa-onnx 2.x has
+                // no espeak phonemizer).
                 let creds = serde_json::json!({
                     "modelPath": models_dir.to_string_lossy(),
                     "modelId": id,
                     "numThreads": num_threads.to_string(),
+                    "lexiconCompat": "true",
                 })
                 .to_string();
                 voices.push(VgVoice {

@@ -282,28 +282,27 @@ fn doctor_check_models(d: &mut Doctor, cfg: &ModuleConfig) {
                         .to_string()
                 } else {
                     let err = String::from_utf8_lossy(&o.stderr);
-                    // English espeak-orphaned models (piper, matcha-en,
-                    // kokoro) phonemize through a generated lexicon that
-                    // needs the voicegarden eng-US bundle; a missing
-                    // bundle is the common cause of this failure.
+                    // sherpa-onnx 2.x has no espeak phonemizer:
+                    // espeak-orphaned models (piper, matcha-en, kokoro)
+                    // phonemize through voicegarden lexicon bundles; a
+                    // missing bundle is the common cause of this failure.
                     if err.contains("no lexicon")
                         || err.contains("phoneme_codepoints")
                         || err.contains("frontend available")
                     {
                         let home = std::env::var("HOME").unwrap_or_default();
-                        let bundle = format!("{home}/.voicegarden/lexicons/eng-US");
-                        if !std::path::Path::new(&bundle)
-                            .join("p2p-espeak.tsv")
-                            .exists()
+                        let cache = format!("{home}/.voicegarden/lexicons");
+                        if !std::path::Path::new(&cache)
+                            .join("eng-US/lexicon.txt")
+                            .is_file()
                         {
                             println!(
-                                    "         hint: English piper/matcha/kokoro models need the\n\
-                                     \x20        voicegarden eng-US lexicon bundle (sherpa-onnx 2.x has no\n\
-                                     \x20        espeak phonemizer). Provision it once:\n\
-                                     \x20          mkdir -p {bundle}\n\
-                                     \x20          curl -fsSL https://github.com/AACTools/voicegarden-lexicons/\
-                                     releases/latest/download/eng-US.tar.gz | tar -xz -C {bundle}"
-                                );
+                                "         hint: this model needs a voicegarden lexicon bundle\n\
+                                 \x20        (sherpa-onnx 2.x has no espeak phonemizer). Run:\n\
+                                 \x20          voicegarden-spd lexicon install\n\
+                                 \x20        English speaks via a generated lexicon, other languages via\n\
+                                 \x20        lexiconCompat — bundles land under {cache}"
+                            );
                         }
                     }
                     format!(
