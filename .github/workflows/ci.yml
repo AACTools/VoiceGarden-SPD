@@ -124,7 +124,9 @@ jobs:
           tail -n 50 "$LOG" || true
           grep -E "Can't say message|Module reported error" "$LOG" \
             || { echo "no module error logged for failed synthesis"; exit 1; }
-          # Fresh daemon for the real-model run below.
+          # Fresh daemon for the real-model run below. Truncate the log so
+          # the next step can assert the real utterance produced no error.
+          : > "$LOG"
           speech-dispatcher --terminate || pkill speech-dispatcher || true
           sleep 1
 
@@ -136,9 +138,27 @@ jobs:
           mkdir -p piper-en_US-amy-low
           tar -xjf piper.tar.bz2 -C piper-en_US-amy-low --strip-components=1
           rm piper.tar.bz2
+          # sherpa-onnx 2.x dropped the espeak phonemizer: English
+          # piper/matcha/kokoro models need a generated lexicon, which
+          # needs the voicegarden eng-US bundle (gruut lexicon + p2p
+          # pairs) provisioned under ~/.voicegarden/lexicons/eng-US/.
+          mkdir -p ~/.voicegarden/lexicons/eng-US
+          curl -fsSL \
+            https://github.com/AACTools/voicegarden-lexicons/releases/latest/download/eng-US.tar.gz \
+            | tar -xz -C ~/.voicegarden/lexicons/eng-US
           speech-dispatcher --spawn
           sleep 2
           spd-say -o voicegarden-spd -y piper-en_US-amy-low#0 -w "Hello from the VoiceGarden speech dispatcher module."
+          # -w returns even when the module fails silently — the daemon log
+          # must show no error for this utterance.
+          sleep 1
+          LOG=/root/.cache/speech-dispatcher/log/speech-dispatcher.log
+          [ -f "$LOG" ] || LOG="$XDG_RUNTIME_DIR/speech-dispatcher/log/speech-dispatcher.log"
+          if grep -q "Can't say message" "$LOG"; then
+            tail -5 "$LOG"
+            echo "real-model utterance failed" >&2
+            exit 1
+          fi
 
       - name: Bench (informational — cold vs warm synthesis)
         run: |

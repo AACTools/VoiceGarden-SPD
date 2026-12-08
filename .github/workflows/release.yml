@@ -165,6 +165,12 @@ jobs:
           cd ~/.rust-tts-wrapper/sherpaonnx
           curl -fsSL -o p.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-amy-low.tar.bz2
           tar -xjf p.tar.bz2 -C piper-en_US-amy-low --strip-components=1
+          # English piper needs the voicegarden eng-US bundle for lexicon
+          # generation (sherpa-onnx 2.x has no espeak phonemizer).
+          mkdir -p ~/.voicegarden/lexicons/eng-US
+          curl -fsSL \
+            https://github.com/AACTools/voicegarden-lexicons/releases/latest/download/eng-US.tar.gz \
+            | tar -xz -C ~/.voicegarden/lexicons/eng-US
           spd-say -o voicegarden-spd -y piper-en_US-amy-low#0 -w "Package smoke test."
           trap - EXIT
       - name: doctor (post-install diagnostics)
