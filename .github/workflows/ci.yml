@@ -97,8 +97,8 @@ jobs:
 
       - name: LIST VOICES with a stub model (and other modules intact)
         run: |
-          mkdir -p ~/.rust-tts-wrapper/sherpaonnx/piper-nl_BE-rdh-low
-          touch ~/.rust-tts-wrapper/sherpaonnx/piper-nl_BE-rdh-low/placeholder
+          mkdir -p ~/.rust-tts-wrapper/sherpaonnx/piper-en_US-amy-low
+          touch ~/.rust-tts-wrapper/sherpaonnx/piper-en_US-amy-low/placeholder
           speech-dispatcher --spawn
           sleep 2
           spd-say -O | tee /tmp/modules.txt
@@ -110,14 +110,14 @@ jobs:
              grep -q 'espeak-ng' /tmp/modules.txt
           fi
           spd-say -o voicegarden-spd -L | tee /tmp/voices.txt
-          grep -q 'piper-nl_BE-rdh-low#0' /tmp/voices.txt
+          grep -q 'piper-en_US-amy-low#0' /tmp/voices.txt
 
       - name: Failed synthesis must surface as an error (issue #1)
         run: |
           # The stub model produces no audio: the module must answer SPEAK
           # with 301 ERROR CANT SPEAK so the daemon logs a real error
           # instead of playing back a silent success.
-          spd-say -o voicegarden-spd -y piper-nl_BE-rdh-low#0 "this cannot synthesize"
+          spd-say -o voicegarden-spd -y piper-en_US-amy-low#0 "this cannot synthesize"
           sleep 3
           LOG=/root/.cache/speech-dispatcher/log/speech-dispatcher.log
           [ -f "$LOG" ] || LOG="$XDG_RUNTIME_DIR/speech-dispatcher/log/speech-dispatcher.log"
@@ -132,15 +132,15 @@ jobs:
         run: |
           cd ~/.rust-tts-wrapper/sherpaonnx
           curl -fsSL -o piper.tar.bz2 \
-            https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-nl_BE-rdh-x_low.tar.bz2
-          mkdir -p piper-nl_BE-rdh-low
-          tar -xjf piper.tar.bz2 -C piper-nl_BE-rdh-low --strip-components=1
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-amy-low.tar.bz2
+          mkdir -p piper-en_US-amy-low
+          tar -xjf piper.tar.bz2 -C piper-en_US-amy-low --strip-components=1
           rm piper.tar.bz2
           speech-dispatcher --spawn
           sleep 2
-          spd-say -o voicegarden-spd -y piper-nl_BE-rdh-low#0 -w "Hello from the VoiceGarden speech dispatcher module."
+          spd-say -o voicegarden-spd -y piper-en_US-amy-low#0 -w "Hello from the VoiceGarden speech dispatcher module."
 
       - name: Bench (informational — cold vs warm synthesis)
         run: |
           "$GITHUB_WORKSPACE/target/debug/voicegarden-spd" bench \
-            piper-nl_BE-rdh-low#0 "The quick brown fox jumps over the lazy dog." 3
+            piper-en_US-amy-low#0 "The quick brown fox jumps over the lazy dog." 3
