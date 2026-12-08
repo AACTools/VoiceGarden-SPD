@@ -3,6 +3,7 @@
 
 mod doctor;
 mod engine;
+mod lexicon;
 mod model;
 mod voice;
 
@@ -74,6 +75,9 @@ enum Cmd {
     },
     /// Move legacy model directories into the primary models dir
     MigrateModels,
+    /// Phonetic lexicon bundles for the installed models (network)
+    #[command(subcommand)]
+    Lexicon(lexicon::LexiconCmd),
     /// (alias for `voice list`)
     Voices,
     /// Engine management: credentials, verification, cache
@@ -113,6 +117,9 @@ fn main() -> ExitCode {
         Cmd::Speak { voice, text } => crate::voice::preview(&voice, &text, cfg_path),
         Cmd::Bench { voice, text, runs } => cmd_bench(&voice, &text, runs, cfg_path),
         Cmd::MigrateModels => cmd_migrate_models(),
+        Cmd::Lexicon(cmd) => {
+            return lexicon::run(cmd, &load_cfg(cfg_path));
+        }
         Cmd::Voices => crate::voice::list(cfg_path, &voice::ListArgs),
         Cmd::Engine(cmd) => engine::run(cmd, cfg_path),
         Cmd::Voice(cmd) => voice::run(cmd, cfg_path),
