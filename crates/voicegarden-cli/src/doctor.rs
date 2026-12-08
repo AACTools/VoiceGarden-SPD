@@ -272,21 +272,46 @@ fn doctor_check_models(d: &mut Doctor, cfg: &ModuleConfig) {
                         None
                     }
                 };
-                let detail =
-                    if signal.is_some() || matches!(code, Some(134) | Some(135) | Some(132)) {
-                        "ONNX runtime aborted — the model archive is corrupt, an \
+                let detail = if signal.is_some()
+                    || matches!(code, Some(134) | Some(135) | Some(132))
+                {
+                    "ONNX runtime aborted — the model archive is corrupt, an \
                      unsupported variant (e.g. fp16 on this runtime), or its files \
                      are missing. Redownload the model or pick another variant; \
                      every utterance through it will fail until then."
-                            .to_string()
-                    } else {
-                        let err = String::from_utf8_lossy(&o.stderr);
-                        format!(
-                            "check failed (exit {}): {}",
-                            code.map_or("killed by signal".to_string(), |c| c.to_string()),
-                            err.lines().last().unwrap_or("no detail")
-                        )
-                    };
+                        .to_string()
+                } else {
+                    let err = String::from_utf8_lossy(&o.stderr);
+                    // English espeak-orphaned models (piper, matcha-en,
+                    // kokoro) phonemize through a generated lexicon that
+                    // needs the voicegarden eng-US bundle; a missing
+                    // bundle is the common cause of this failure.
+                    if err.contains("no lexicon")
+                        || err.contains("phoneme_codepoints")
+                        || err.contains("frontend available")
+                    {
+                        let home = std::env::var("HOME").unwrap_or_default();
+                        let bundle = format!("{home}/.voicegarden/lexicons/eng-US");
+                        if !std::path::Path::new(&bundle)
+                            .join("p2p-espeak.tsv")
+                            .exists()
+                        {
+                            println!(
+                                    "         hint: English piper/matcha/kokoro models need the\n\
+                                     \x20        voicegarden eng-US lexicon bundle (sherpa-onnx 2.x has no\n\
+                                     \x20        espeak phonemizer). Provision it once:\n\
+                                     \x20          mkdir -p {bundle}\n\
+                                     \x20          curl -fsSL https://github.com/AACTools/voicegarden-lexicons/\
+                                     releases/latest/download/eng-US.tar.gz | tar -xz -C {bundle}"
+                                );
+                        }
+                    }
+                    format!(
+                        "check failed (exit {}): {}",
+                        code.map_or("killed by signal".to_string(), |c| c.to_string()),
+                        err.lines().last().unwrap_or("no detail")
+                    )
+                };
                 println!("  [FAIL] {model}: {detail}");
                 d.failures += 1;
             }
@@ -308,7 +333,7 @@ pub(crate) fn check_model(voice_name: &str) -> Result<(), String> {
         .ok_or_else(|| format!("voice '{voice_name}' not found"))?;
 
     let engine = rust_tts_wrapper::create_engine(&v.engine_id, &v.credentials)
-        .ok_or_else(|| format!("engine '{}' unavailable", v.engine_id))?;
+        .map_err(|e| format!("engine '{}' unavailable: {}", v.engine_id, e.message))?;
     let mut total = 0usize;
     engine
         .speak_sync(

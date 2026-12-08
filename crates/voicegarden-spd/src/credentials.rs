@@ -16,12 +16,14 @@ pub struct EngineInfo {
 }
 
 /// All engines this build knows, minus `system` (routing speech-dispatcher
-/// back into itself) and platform-native engines that don't apply.
+/// back into itself), platform-native engines that don't apply, and
+/// `floravox` (still in development upstream — deliberately unsupported
+/// here until it has a final release).
 #[must_use]
 pub fn known_engines() -> Vec<EngineInfo> {
     rust_tts_wrapper::factory::engine_list()
         .into_iter()
-        .filter(|e| e.id != "system" && e.id != "avsynth" && e.id != "sapi")
+        .filter(|e| e.id != "system" && e.id != "avsynth" && e.id != "sapi" && e.id != "floravox")
         .map(|e| EngineInfo {
             keys: serde_json::from_str::<Vec<String>>(&e.credential_keys_json).unwrap_or_default(),
             id: e.id,
@@ -99,13 +101,16 @@ pub struct CheckResult {
 /// calls beyond the check itself.
 pub fn check(id: &str, credentials_json: &str) -> CheckResult {
     let t0 = std::time::Instant::now();
-    let Some(engine) = rust_tts_wrapper::create_engine(id, credentials_json) else {
-        return CheckResult {
-            ok: false,
-            elapsed_ms: t0.elapsed().as_millis(),
-            voice_count: None,
-            detail: format!("engine '{id}' not available in this build"),
-        };
+    let engine = match rust_tts_wrapper::create_engine(id, credentials_json) {
+        Ok(engine) => engine,
+        Err(e) => {
+            return CheckResult {
+                ok: false,
+                elapsed_ms: t0.elapsed().as_millis(),
+                voice_count: None,
+                detail: format!("engine setup failed: {}", e.message),
+            };
+        }
     };
     match engine.check_credentials() {
         Ok(true) => {

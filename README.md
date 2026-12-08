@@ -6,9 +6,9 @@ Powered by [rust-tts-wrapper](https://github.com/AACTools/rust-tts-wrapper). Lin
 
 ## What you get
 
-- **Offline neural voices** — any sherpa-onnx model (Kokoro, Piper, Matcha, MMS, …) installed under `ModelsDir` appears as a system voice
-- **floravox drives every installed model** (piper/MMS VITS, Matcha, Kokoro): native SSML (`<prosody>`, `<break>`, `<say-as>`, `<sub>`), SpeechMarkdown, and **measured** word timings (from the model's duration tensor) instead of estimates — so index marks and word highlighting track the actual audio. Language routing pulls the published per-language lexicon bundle automatically (the `engines` field in the model registry decides which families are drivable). v0.4.0 removes the sherpa-onnx engine — audio-LM families (kitten, pocket, supertonic, zipvoice) are no longer spoken; the 1,746 drivable families cover the same languages with one onnxruntime in the binary
-- **Cloud voices** — 20 engines with credentials configured once in `engines.json` (see rust-tts-wrapper's catalogue; the crate's native `system` engine is deliberately **not** exposed here to avoid routing speech-dispatcher back into itself)
+- **Offline neural voices** — any sherpa-onnx model (Kokoro, Piper, Matcha, MMS, Supertonic, …) installed under `ModelsDir` appears as a system voice
+- **Local speech runs on rust-tts-wrapper's sherpa-onnx engine** (pinned v1.18): SpeechMarkdown, per-sentence streaming, and word timings for index marks; models ship or auto-generate their phonetic lexicon (sherpa-onnx 2.x dropped the espeak phonemizer, so non-English espeak-orphaned models — e.g. Dutch piper — cannot speak until upstream grows lexicons for them; `doctor` reports exactly which). The wrapper's newer offline `floravox` engine is deliberately **not** exposed here until it has a final upstream release
+- **Cloud voices** — 23 engines with credentials configured once in `engines.json` (see rust-tts-wrapper's catalogue; the crate's native `system` engine is deliberately **not** exposed here to avoid routing speech-dispatcher back into itself)
 - **Streaming audio** — cloud PCM is handed to the speech-dispatcher server as chunks arrive from the network (rust-tts-wrapper decodes MP3 incrementally); sherpa-onnx models stream sentence batches as each sentence finishes synthesising
 - **Word highlighting** — `<mark>` index marks (including speechd's own `__spd_N` pause marks) are mapped to engine word timings and reported in sync with playback: real timings for Azure/Edge/Google, progressively-anchored estimates elsewhere. Verified end-to-end with a raw SSIP client (marks arrive as each word is spoken).
 - **Stop/pause/resume** — STOP lands within ~`ChunkMs` of audio; PAUSE aborts and speechd re-speaks from the pause mark on resume (same behaviour as stock modules)
@@ -120,6 +120,16 @@ voicegarden-spd model find kokoro --multilingual        # ● marks installed; s
 
 **Local (sherpa-onnx).** Models live in `~/.local/share/voicegarden/sherpa-onnx-models/<model-id>/` — one directory per model. The legacy rust-tts-wrapper layout (`~/.rust-tts-wrapper/sherpaonnx`) is still scanned as a fallback so existing installs keep working, and `voicegarden-spd migrate-models` moves them over. Each model × speaker becomes a voice named `<model-id>#<speaker>`, e.g. `kokoro-en-v1.1-v0_19#1`.
 
+**English lexicon bundle.** sherpa-onnx 2.x removed the espeak phonemizer, so English piper/matcha/kokoro models phonemize through a lexicon the engine generates from the [voicegarden eng-US bundle](https://github.com/AACTools/voicegarden-lexicons/releases) (gruut lexicon + p2p pairs). Provision it once:
+
+```bash
+mkdir -p ~/.voicegarden/lexicons/eng-US
+curl -fsSL https://github.com/AACTools/voicegarden-lexicons/releases/latest/download/eng-US.tar.gz \
+  | tar -xz -C ~/.voicegarden/lexicons/eng-US
+```
+
+Models shipping their own `lexicon.txt` (MMS, coqui) don't need it; non-English espeak-orphaned models (e.g. Dutch piper) cannot speak until upstream grows lexicons for them — `voicegarden-spd doctor` says which.
+
 **Cloud.** Write credentials to `~/.config/voicegarden-spd/engines.json` (mode 0600):
 
 ```json
@@ -227,7 +237,6 @@ git tag v0.2.1 && git push --tags
 
 ## Known limitations
 
-- **floravox voices stream per sentence too**, with measured per-word timing; STOP lands within ~`ChunkMs` (verified: 0.5 s on a 20 s utterance)
 - **Local sherpa-onnx models stream per sentence batch** (first sentence's audio starts playing while later sentences synthesise); a *single-sentence* utterance still completes synthesis before its audio flows — inherent to sentence-batched generation. Cloud engines stream as bytes arrive; engines whose APIs return one JSON document with base64 audio (Google, ElevenLabs `with-timestamps`) deliver only after the response completes — an API limitation.
 - **Cloud PCM rates are declared, not signalled.** rust-tts-wrapper delivers PCM16 mono through `on_audio` without a rate, so the module supplies the provider's fixed rate (24 kHz for Azure/Cartesia/Edge/OpenAI/…, 44.1 kHz for ElevenLabs). Non-default provider output formats could therefore play at the wrong speed.
 - **Estimated word timings** (all engines except Azure/Edge/Google) fire progressively, anchored to delivered audio — accurate pacing, but the estimate itself assumes ~150 wpm, so word positions can drift within a sentence on unusually fast/slow voices. Real-timing engines report exact positions.

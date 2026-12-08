@@ -90,7 +90,15 @@ fn engine_for(voice: &VgVoice) -> Option<Arc<dyn TtsEngine>> {
     if let Some(engine) = cache.get(&cache_key) {
         return Some(Arc::clone(engine));
     }
-    let engine = rust_tts_wrapper::create_engine(&voice.engine_id, &voice.credentials)?;
+    let engine = rust_tts_wrapper::create_engine(&voice.engine_id, &voice.credentials)
+        .map_err(|e| {
+            // Setup errors are already redacted by the wrapper.
+            eprintln!(
+                "voicegarden-spd: engine '{}' setup failed: {}",
+                e.engine_id, e.message
+            );
+        })
+        .ok()?;
     cache.insert(cache_key, Arc::clone(&engine));
     Some(engine)
 }
@@ -215,7 +223,7 @@ pub extern "C" fn module_init(msg: *mut *mut c_char) -> c_int {
     let cfg = config();
     let credentials = load_credentials(&cfg.credentials_file);
     let cache = load_voice_cache(&cfg.voice_cache_file);
-    let mut list = local_voices(&cfg.models_dirs(), cfg.num_threads, &cfg.local_engine);
+    let mut list = local_voices(&cfg.models_dirs(), cfg.num_threads);
     let cloud_count = {
         let cloud = cloud_voices(&cache, &credentials);
         let n = cloud.len();

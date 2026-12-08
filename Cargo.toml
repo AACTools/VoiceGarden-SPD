@@ -4,15 +4,15 @@ members = ["crates/voicegarden-spd", "crates/voicegarden-cli"]
 
 [workspace.dependencies]
 # Pinned to a tagged rust-tts-wrapper release; bump on the next release.
-rust-tts-wrapper = { git = "https://github.com/AACTools/rust-tts-wrapper", tag = "v1.0.0", default-features = false, features = [
+rust-tts-wrapper = { git = "https://github.com/AACTools/rust-tts-wrapper", tag = "v1.18.0", default-features = false, features = [
     "cloud",
     "sherpaonnx",
 ] }
 # Registry as typed data (model catalogue for voice search/download).
-sherpa-onnx-models = "1.0.2"
+sherpa-onnx-models = "1.5"
 
 [workspace.package]
-version = "0.4.4"
+version = "0.5.0"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/AACTools/VoiceGarden-SPD"
@@ -23,4 +23,3 @@ lto = true
 codegen-units = 1
 strip = true
 
-sherpa-onnx-sys = { version = '=1.13.5' }
