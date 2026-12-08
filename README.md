@@ -120,6 +120,16 @@ voicegarden-spd model find kokoro --multilingual        # ● marks installed; s
 
 **Local (sherpa-onnx).** Models live in `~/.local/share/voicegarden/sherpa-onnx-models/<model-id>/` — one directory per model. The legacy rust-tts-wrapper layout (`~/.rust-tts-wrapper/sherpaonnx`) is still scanned as a fallback so existing installs keep working, and `voicegarden-spd migrate-models` moves them over. Each model × speaker becomes a voice named `<model-id>#<speaker>`, e.g. `kokoro-en-v1.1-v0_19#1`.
 
+**English lexicon bundle.** sherpa-onnx 2.x removed the espeak phonemizer, so English piper/matcha/kokoro models phonemize through a lexicon the engine generates from the [voicegarden eng-US bundle](https://github.com/AACTools/voicegarden-lexicons/releases) (gruut lexicon + p2p pairs). Provision it once:
+
+```bash
+mkdir -p ~/.voicegarden/lexicons/eng-US
+curl -fsSL https://github.com/AACTools/voicegarden-lexicons/releases/latest/download/eng-US.tar.gz \
+  | tar -xz -C ~/.voicegarden/lexicons/eng-US
+```
+
+Models shipping their own `lexicon.txt` (MMS, coqui) don't need it; non-English espeak-orphaned models (e.g. Dutch piper) cannot speak until upstream grows lexicons for them — `voicegarden-spd doctor` says which.
+
 **Cloud.** Write credentials to `~/.config/voicegarden-spd/engines.json` (mode 0600):
 
 ```json
