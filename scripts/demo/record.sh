@@ -34,10 +34,23 @@ METADATA=/usr/bin/pw-metadata
 sink_id() { $PW ls Node 2>/dev/null | awk '/vg-demo-null/{found=1} found && /^\tid/{match($0,/id ([0-9]+)/,a); print a[1]; exit}'; }
 
 cmd_setup() {
-    mkdir -p "$OUT"
+    mkdir -p "$OUT" "$OUT/conf"
     if [ -z "$(sink_id)" ]; then
         $PW create-node adapter "{ factory.name = support.null-audio-sink node.name = $SINK media.class = Audio/Sink audio.position = [ FL FR ] object.linger = true }"
     fi
+    # speechd's pulse backend hangs in pa_drain on pipewire-pulse after the
+    # first chunk (utterances truncate to ~0.3s — the drain quirk is worse
+    # than lost events). Route the daemon through its ALSA backend into a
+    # pulse-typed ALSA PCM on the null sink: full playback, no drain code.
+    cat > "$OUT/conf/asound.conf" <<EOF
+pcm.$SINK { type pulse device $SINK }
+ctl.$SINK { type pulse }
+EOF
+    cat > "$OUT/conf/speechd.conf" <<EOF
+AudioOutputMethod alsa
+AudioALSADevice $SINK
+LogLevel 3
+EOF
     # take down any previous private daemon hard — a lingering one makes
     # the fresh start fail with "already running"
     local old
@@ -46,9 +59,11 @@ cmd_setup() {
     done
     for _ in $(seq 10); do pgrep -f "speech-dispatcher .* $VGSOCK" >/dev/null || break; sleep 0.5; done
     rm -f "$VGSOCK" "$VGPID"
-    (setsid env PULSE_SINK="$SINK" speech-dispatcher -s -t 0 -S "$VGSOCK" -P "$VGPID" > "$OUT/daemon.log" 2>&1 < /dev/null &)
+    (setsid env ALSA_CONFIG_PATH="$OUT/conf/asound.conf" \
+        speech-dispatcher -s -t 0 -S "$VGSOCK" -P "$VGPID" -C "$OUT/conf" \
+        > "$OUT/daemon.log" 2>&1 < /dev/null &)
     for _ in $(seq 20); do [ -S "$VGSOCK" ] && break; sleep 1; done
-    [ -S "$VGSOCK" ] && echo "private speechd on $VGSOCK (audio → $SINK)" || { echo "daemon failed"; exit 1; }
+    [ -S "$VGSOCK" ] && echo "private speechd on $VGSOCK (audio → $SINK via alsa)" || { echo "daemon failed"; exit 1; }
 }
 
 cmd_teardown() {
@@ -67,11 +82,12 @@ audio_has_speech() {  # wav capture from the sink monitor
 import sys, wave, array
 w = wave.open(sys.argv[1])
 a = array.array('h')
-frames = w.readframes(min(w.getnframes(), 48000 * 120))
+frames = w.readframes(min(w.getnframes(), 48000 * 120 * w.getnchannels()))
 a.frombytes(frames)
 step = 48000 * w.getnchannels()  # ~1s hops
 segs = 0
 in_seg = False
+loud = 0
 for i in range(0, len(a), step):
     chunk = a[i:i + step]
     peak = max((abs(x) for x in chunk), default=0)
@@ -81,9 +97,12 @@ for i in range(0, len(a), step):
     elif peak <= 2000:
         in_seg = False
     if peak > 2000:
+        loud += 1
         last = (i + step) // step
-print(f"speech-segments {segs} last {last}")
-sys.exit(0 if segs > 0 else 1)
+# a full demo utterance is >1.5s of speech; ~0.3s means playback
+# truncated after the first chunk (the pulse drain quirk)
+print(f"speech-segments {segs} loud {loud}s last {last}")
+sys.exit(0 if segs > 0 and loud >= 2 else 1)
 EOF
 }
 
