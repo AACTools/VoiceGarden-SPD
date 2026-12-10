@@ -242,10 +242,8 @@ fn model_dir_sample_rate(model_dir: &Path) -> Option<u32> {
         };
         // Layouts seen in the wild: top-level "sample_rate", or nested
         // under "audio" / "dataset".
-        for key in ["sample_rate"] {
-            if let Some(rate) = cfg.get(key).and_then(serde_json::Value::as_u64) {
-                found = Some(u32::try_from(rate).ok()?);
-            }
+        if let Some(rate) = cfg.get("sample_rate").and_then(serde_json::Value::as_u64) {
+            found = Some(u32::try_from(rate).ok()?);
         }
         for parent in ["audio", "dataset"] {
             if let Some(rate) = cfg
